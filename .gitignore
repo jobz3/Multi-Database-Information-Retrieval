@@ -1,2 +1,18 @@
+# Secrets (spec: passwords only in .env)
 .env
-data/raw/*
+
+# Raw downloads and generated outputs: re-creatable, never committed (spec P1, P6)
+data/
+artifacts/
+results/
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.venv/
+.pytest_cache/
+.ruff_cache/
+.coverage

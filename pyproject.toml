@@ -1,0 +1,50 @@
+[project]
+name = "thesis"
+dynamic = ["version"]
+description = "Natural-language access to multiple databases with small local models and a schema knowledge graph."
+readme = "README.md"
+requires-python = ">=3.11"
+# Runtime dependencies are added in the milestone that first needs them
+# (see docs/decisions.md D-004). Exact versions are pinned in uv.lock.
+dependencies = [
+    "SQLAlchemy>=2.0",
+    "PyMySQL>=1.1",
+    "psycopg[binary]>=3.2",
+]
+
+[project.optional-dependencies]
+# Only for scripts/retrieve_bird_hf.py (benchmark track); heavy, so not installed by default.
+bench = ["datasets>=3.0"]
+
+[project.scripts]
+schemamap = "schemamap.cli.main:main"
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3",
+    "ruff>=0.8",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.version]
+path = "src/schemamap/__init__.py"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/schemamap"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = ["-ra", "--strict-markers", "--import-mode=importlib"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+src = ["src", "tests", "scripts"]
+# Pre-spec code, kept until it is refactored into schemamap.adapters (M4: PG/MySQL, M7: Neo4j).
+extend-exclude = ["src/adapters"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP"]

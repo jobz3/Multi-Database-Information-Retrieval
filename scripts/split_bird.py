@@ -7,12 +7,13 @@ Which table belongs to which BIRD database is read from the original SQLite file
 Dry run by default: it only prints what it would do. Add --apply to really do it.
 
 Examples:
-  python split_bird.py --sqlite-dir data/raw/bird_minidev_raw \
+  python scripts/split_bird.py --sqlite-dir data/raw/bird_minidev_raw \
       --pg-url postgresql+psycopg://user:PASS@localhost:5432/bird_mini
 
-  python split_bird.py --sqlite-dir data/raw/bird_minidev_raw \
+  python scripts/split_bird.py --sqlite-dir data/raw/bird_minidev_raw \
       --mysql-url mysql+pymysql://root:PASS@localhost:3306/BIRD --apply
 """
+
 import argparse
 import sqlite3
 import sys
@@ -41,8 +42,10 @@ def table_map_from_sqlite(sqlite_dir: Path) -> dict[str, str]:
             owners[name.lower()].add(db_name)
     clashes = {t: dbs for t, dbs in owners.items() if len(dbs) > 1}
     if clashes:
-        print("WARNING: these table names exist in more than one BIRD database;"
-              " they will be skipped and need a manual decision:")
+        print(
+            "WARNING: these table names exist in more than one BIRD database;"
+            " they will be skipped and need a manual decision:"
+        )
         for t, dbs in sorted(clashes.items()):
             print(f"  {t}: {sorted(dbs)}")
     print(f"Found {len(files)} SQLite databases: {sorted({f.stem.lower() for f in files})}")
@@ -72,8 +75,9 @@ def split_postgres(url, source_schema, mapping, apply):
     tables = inspect(engine).get_table_names(schema=source_schema)
     moves, unknown = plan(tables, mapping)
     stmts = [f"CREATE SCHEMA IF NOT EXISTS {q(db, DQ)};" for db in sorted({d for _, d in moves})]
-    stmts += [f"ALTER TABLE {q(source_schema, DQ)}.{q(t, DQ)} SET SCHEMA {q(db, DQ)};"
-              for t, db in moves]
+    stmts += [
+        f"ALTER TABLE {q(source_schema, DQ)}.{q(t, DQ)} SET SCHEMA {q(db, DQ)};" for t, db in moves
+    ]
     run("PostgreSQL", engine, stmts, unknown, apply)
 
 
@@ -82,8 +86,10 @@ def split_mysql(url, source_db, mapping, apply):
     tables = inspect(engine).get_table_names(schema=source_db)
     moves, unknown = plan(tables, mapping)
     stmts = [f"CREATE DATABASE IF NOT EXISTS {q(db, '`')};" for db in sorted({d for _, d in moves})]
-    stmts += [f"RENAME TABLE {q(source_db, '`')}.{q(t, '`')} TO {q(db, '`')}.{q(t, '`')};"
-              for t, db in moves]
+    stmts += [
+        f"RENAME TABLE {q(source_db, '`')}.{q(t, '`')} TO {q(db, '`')}.{q(t, '`')};"
+        for t, db in moves
+    ]
     run("MySQL", engine, stmts, unknown, apply)
 
 
@@ -103,9 +109,15 @@ def run(label, engine, stmts, unknown, apply):
 
 
 def main():
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--sqlite-dir", required=True, type=Path,
-                    help="Folder that contains the BIRD dev_databases/*/*.sqlite files (searched recursively)")
+    ap = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    ap.add_argument(
+        "--sqlite-dir",
+        required=True,
+        type=Path,
+        help="Folder that contains the BIRD dev_databases/*/*.sqlite files (searched recursively)",
+    )
     ap.add_argument("--pg-url")
     ap.add_argument("--pg-source-schema", default="public")
     ap.add_argument("--mysql-url")

@@ -1,7 +1,6 @@
 import neo4j
 import logging
 
-conn = neo4j.GraphDatabase.driver("bolt://localhost:7687", auth=("neo4j", "password"))
 
 class Neo4jAdapter:
     def __init__(self, uri, user, password):
