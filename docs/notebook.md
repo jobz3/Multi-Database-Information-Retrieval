@@ -48,8 +48,9 @@ groups of tables in each database's FK graph; a rough regex count of gold SQL (S
 `mini_dev_sqlite.json` that uses `JOIN` or a comma join.
 
 **Found:**
-- All 11 databases declare FKs (105 in total). In 9 of them every table is reachable from every
-  other through FKs (one connected group).
+- All 11 databases declare FKs: 104 distinct keys (105 declarations, because
+  `debit_card_specializing` declares `yearmonth → customers` twice; corrected after N-004). In 9 of
+  them every table is reachable from every other through FKs (one connected group).
 - Exceptions: `card_games` (6 tables, 2 groups) and `debit_card_specializing` (5 tables, 4 groups).
   Their joins are partly undeclared and would have to come from BIRD's descriptions or the gold SQL.
 - 407 of 500 questions (81%) use two or more tables. This is an upper bound on questions that can
@@ -61,3 +62,47 @@ groups of tables in each database's FK graph; a rough regex count of gold SQL (S
 **Meaning for the split:** splitting *whole* BIRD databases between the engines gives zero
 connections, because the 11 databases are unrelated. Splitting the *tables of each database*
 between the engines cuts FKs, and each cut FK becomes a cross-database link with a known answer.
+
+### N-004 · 2026-12-16 · BIRD loaded again; M1 inspection of both engines
+**Done (18:21–18:25):**
+- `docker compose up -d postgres mysql` (fresh volumes `thesis_psql_data`, `thesis_mysql_data`).
+  Servers: PostgreSQL 17.12, MySQL 26.10.0 (`lower_case_table_names=0`, so table names are
+  case-sensitive).
+- PostgreSQL: `createdb bird_mini`, then the dump loaded with `psql -v ON_ERROR_STOP=1`. Only the 99
+  `ALTER TABLE|SEQUENCE … OWNER TO xiaolongli;` lines were filtered out (that role is from the
+  dataset author's machine). 16 s, no errors.
+- MySQL: `CREATE DATABASE BIRD CHARACTER SET utf8mb4`, dump loaded as is. 55 s, no errors.
+- `scripts/split_bird.py` (dry run checked first, then `--apply`): 11 schemas or databases per
+  engine, 75 tables moved in each, none left over.
+
+**M1 report** (`schemamap inspect-sources`, run `20261216-183254-inspect-sources`). The SQLite
+originals are the reference.
+- **Tables:** all 11 databases have the same tables in all three copies (75 each).
+- **Rows, PostgreSQL:** identical to SQLite in every table.
+- **Rows, MySQL:** 971 rows fewer, in 11 tables of 3 databases:
+  `codebase_community` (−133 in comments, postHistory, postLinks, posts, tags),
+  `european_football_2` (−49 Player_Attributes, −3 Team, −7 Team_Attributes),
+  `formula_1` (−239 constructorResults, −198 constructorStandings, −342 driverStandings).
+- **Why MySQL has fewer rows (evidence, not proof):** the missing rows look like rows that the
+  MySQL dump's authors removed so that foreign keys could be declared.
+  - In `formula_1`, MySQL's missing rows equal exactly the orphan rows that PostgreSQL has for the
+    same keys (239, 198, 342).
+  - In `Player_Attributes`, the 49 missing rows match PostgreSQL's 49 orphans.
+  - SQLite's `Team` has 3 duplicate non-null `team_fifa_api_id` values, and MySQL lacks exactly
+    3 Team rows; MySQL declares `Team_Attributes → Team(team_fifa_api_id)`, which needs a unique
+    target.
+- **Foreign keys (reference / PostgreSQL / MySQL):** 104 / 87 / 74 in total. Neither engine has
+  all of SQLite's keys, and they miss different ones:
+  - PostgreSQL lacks 17: every key that has orphan rows in the full data (card_games 2,
+    codebase_community 6, formula_1 3, Player_Attributes 1), 4 keys with no orphans, and
+    `Team_Attributes → Team(team_fifa_api_id)`, whose target is not unique.
+    `debit_card_specializing` has **no** foreign keys in PostgreSQL.
+  - MySQL lacks 31: all 4 in `card_games` (**no** foreign keys at all there) and 27 in
+    `european_football_2`, mostly the 22 `Match → Player` keys, which the dump never declares.
+  - MySQL has one broken key: `League.country_id → BIRD.country`. The dump says
+    ``REFERENCES `country` `` while the table is `Country`. The dump was made on macOS, where MySQL
+    table names ignore case; on Linux they do not, so the key was created pointing to a table that
+    never existed. It is a defect of the dump, not of the split.
+- **Proposal (not applied):** of the missing keys, 4 (PostgreSQL) and 27 (MySQL) could be added as
+  is; 12 and 4 would fail because of orphan rows; 1 needs a unique target first. SQL in
+  `artifacts/20261216-183254-inspect-sources/fk_proposal_{bird_pg,bird_my}.sql`.

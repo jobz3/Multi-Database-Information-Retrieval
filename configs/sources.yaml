@@ -1,0 +1,25 @@
+# Logical sources (spec P4, P8). IDs use the logical name, never a host name.
+# The connection URL is read from the environment variable named in url_env (.env, gitignored).
+
+sources:
+  bird_pg:
+    engine: postgresql
+    url_env: BIRD_PG_URL          # postgresql+psycopg://user:***@localhost:5432/bird_mini
+    trino_catalog: bird_pg
+    include_schemas: &bird_databases
+      - california_schools
+      - card_games
+      - codebase_community
+      - debit_card_specializing
+      - european_football_2
+      - financial
+      - formula_1
+      - student_club
+      - superhero
+      - thrombosis_prediction
+      - toxicology
+  bird_my:
+    engine: mysql
+    url_env: BIRD_MY_URL          # mysql+pymysql://root:***@localhost:3306/
+    trino_catalog: bird_my
+    include_schemas: *bird_databases

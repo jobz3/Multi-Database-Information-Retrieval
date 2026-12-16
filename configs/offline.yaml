@@ -1,0 +1,8 @@
+# Settings for the offline pipeline (spec P8). Sections are added by the milestone that needs them.
+
+paths:
+  artifacts: artifacts            # each run writes artifacts/<run_id>/
+
+inspect:                          # M1: schemamap inspect-sources
+  # Reference copy of each database, compared with every source. {schema} is the schema name.
+  reference_sqlite: data/raw/bird_minidev_raw/minidev/MINIDEV/dev_databases/{schema}/{schema}.sqlite

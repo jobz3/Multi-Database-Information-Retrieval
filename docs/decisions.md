@@ -103,3 +103,58 @@ A decision that is later changed gets a new entry that names the one it replaces
 - **Alternatives:** a small factory module inside `adapters/` that `cli` calls. To be settled in M4,
   when the first real adapter is wired.
 - **Evidence:** `tests/unit/test_architecture.py` (`FORBIDDEN_LAYERS`).
+
+### D-009 · Sources are opened read-only at the database level
+- **Date:** 2026-12-16 (M1)
+- **Decision:** every session the source adapter opens is read-only: PostgreSQL through
+  `default_transaction_read_only=on`, MySQL through `SET SESSION TRANSACTION READ ONLY`, SQLite
+  through `?mode=ro`. A contract test sends a write probe (`UPDATE … WHERE false`, never committed)
+  and expects each engine's read-only error code.
+- **Why:** the spec forbids writing to the loaded databases. The MySQL source connects as `root`
+  (as in the spec's example URL), so the guard must not depend on user permissions.
+- **Alternatives:** a dedicated read-only database user (better least privilege; can be added
+  later, together with the guard).
+- **Evidence:** `tests/contract/test_source_read_only.py` passes on SQLite, PostgreSQL and MySQL.
+
+### D-010 · M1 has its own small port; M4 adds `SchemaSource`
+- **Date:** 2026-12-16 (M1)
+- **Decision:** the data checks use a port `SourceInspector` (schemas, tables, inventory with row
+  counts and keys, orphan count, rendering of FK DDL). The SQLAlchemy adapter implements it. M4 adds
+  the `SchemaSource` port for extraction into the catalog; the same adapter class will implement
+  both (spec, section 11).
+- **Why:** M1 needs only a summary, not the full catalog structure, which is defined in M2.
+  Designing `SchemaSource` now would mean guessing the catalog format.
+- **Alternatives:** define `SchemaSource` now and reshape it in M4.
+- **Evidence:** `src/schemamap/ports/source_inspector.py`.
+
+### D-011 · Connection URLs in `.env` as references; the CLI loads `.env`
+- **Date:** 2026-12-16 (M1)
+- **Decision:** `BIRD_PG_URL` and `BIRD_MY_URL` are written in `.env` as `${POSTGRES_PASSWORD}`-style
+  references to the values compose already uses, and python-dotenv expands them. The CLI loads
+  `.env` from the working directory; variables already set in the environment win.
+- **Why:** each password is written once; `configs/sources.yaml` names only the variable.
+- **Alternatives:** export the variables by hand in every shell.
+- **Evidence:** `.env.example`; `tests/unit/test_cli.py` (missing variable gives a clear error).
+
+### D-012 · M1 findings: both dumps are incomplete, in different ways (decision pending)
+- **Date:** 2026-12-16 (M1)
+- **Finding** (details in `notebook.md` N-004):
+  - Same 75 tables in SQLite, PostgreSQL and MySQL.
+  - PostgreSQL rows equal SQLite's everywhere. MySQL lacks 971 rows in 3 databases.
+  - Foreign keys: SQLite 104, PostgreSQL 87, MySQL 74 (one of them broken).
+  - FKs are present in both dumps but not complete: no FKs at all in `bird_pg.debit_card_specializing`
+    and in `bird_my.card_games`.
+- **Decision so far:** nothing in the source databases is changed. The FK proposal is generated
+  (`fk_proposal_*.sql`) but **not applied**.
+- **Why it matters:** routes inside a database come from foreign keys (M6). Where keys are
+  missing, the map has no route, and the read-contract tests must show that clearly.
+- **Open, for the author:**
+  1. **Reference copies.** Keep them as loaded (realistic: real databases often lack declared
+     keys) or apply the "add" part of the proposal (4 keys in PostgreSQL, 27 in MySQL)? Applying
+     them writes to the loaded data, so it needs explicit approval.
+  2. **The split benchmark** (full spec, B4) loads from the SQLite originals, not from these dumps.
+     So the dumps' row and key defects do not reach the experiments. Recommended: take keys for the
+     split from the SQLite declarations and record which could not be kept (orphans,
+     non-unique targets).
+- **Evidence:** `artifacts/20261216-183254-inspect-sources/` (gitignored; re-create with
+  `schemamap inspect-sources`).
