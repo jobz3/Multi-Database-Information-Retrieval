@@ -1,0 +1,42 @@
+services:
+  postgres:
+    container_name: psql_data_store
+    image: postgres:17
+    environment:
+      POSTGRES_DB: thesis_psql_db
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    ports:
+      - "5432:5432"
+    volumes:
+      - psql_data:/var/lib/postgresql/data
+
+  mysql:
+    container_name: mysql_data_store  
+    image: mysql:latest
+    environment:
+      MYSQL_DATABASE: thesis_mysql_db
+      MYSQL_USER: ${MYSQL_USER}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+
+  neo4j:
+    container_name: neo4j_graph_data_store
+    image: neo4j:latest
+    environment:
+      NEO4J_AUTH: ${NEO4J_AUTH}
+    ports:
+      - "7474:7474"
+      - "7687:7687"
+    volumes:
+      - neo4j_data:/data
+
+
+volumes:
+    psql_data:
+    neo4j_data:
+    mysql_data:
